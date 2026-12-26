@@ -11,17 +11,21 @@ import bpy
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT.parent))
 glb = importlib.import_module("scripts.glb")
+clip_literals = importlib.import_module("scripts.clip_literals")
 SAMPLES_PER_FRAME = 20
 
 
 def export_sampling(rig, clips):
     """Expose subframes to Blender's integer-only sampler without editing actions.
 
-    Walk contact events fall on twentieths of a source frame. Scaling the NLA
-    timeline and fps together makes those events integer export frames while
-    preserving action evaluation, drivers and elapsed time. This opened scene
-    is disposable: neither its actions nor any saved blend are changed.
+    A clip the runtime carries, by STRIDE or TURN, lifts and lands each paw at
+    the AIR events its script declares, and a sample must fall on every one.
+    Walk's fall on twentieths of a source frame. Scaling the NLA timeline and
+    fps together makes those events integer export frames while preserving
+    action evaluation, drivers and elapsed time. This opened scene is
+    disposable: neither its actions nor any saved blend are changed.
     """
+    declared = clip_literals.read_clips(ROOT / "clips")
     scene = bpy.context.scene
     if scene.render.fps != 30 or scene.render.fps_base != 1:
         raise ValueError("Expected the authored 30 fps timeline")
@@ -33,21 +37,20 @@ def export_sampling(rig, clips):
         start, end = clips[track.name]
         if strip.scale != 1 or strip.repeat != 1:
             raise ValueError(f"{track.name}: expected an unscaled, unrepeated source strip")
-        if track.name == "walk":
+        clip = declared[track.name]
+        if clip["AIR"] and (clip["STRIDE"] or clip["TURN"]):
+            # Event frame f of FRAMES falls at that fraction of the strip.
             frames = {
-                key.co.x - start
-                for layer in strip.action.layers
-                for action_strip in layer.strips
-                for bag in action_strip.channelbags
-                for curve in bag.fcurves
-                for key in curve.keyframe_points
+                (end - start) * event / clip["FRAMES"]
+                for spans in clip["AIR"].values()
+                for span in spans
+                for event in span
             }
-            # Float32 key times can differ slightly from their authored grid.
             if any(
                 abs(frame * SAMPLES_PER_FRAME - round(frame * SAMPLES_PER_FRAME)) > 0.001
                 for frame in frames
             ):
-                raise ValueError("Walk event falls outside the export sampling grid")
+                raise ValueError(f"{track.name}: AIR event falls outside the export sampling grid")
             events[track.name] = sorted(frame / 30 for frame in frames)
         strip.frame_start = start * SAMPLES_PER_FRAME
         strip.scale = SAMPLES_PER_FRAME

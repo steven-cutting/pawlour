@@ -5,11 +5,11 @@ from _keys import begin, finish, footprints, key_all, key_bone, plant_all, prese
 NAME = "lie"
 LOOP = False
 FRAMES = 36
-STEPS = {
-    ("front", "L"): (0.1, 0.55),
-    ("front", "R"): (0.3, 0.75),
-    ("hind", "L"): (0.4, 0.65),
-    ("hind", "R"): (0.55, 0.8),
+AIR = {
+    "front.L": ((3.6, 19.8),),
+    "front.R": ((10.8, 27),),
+    "hind.L": ((14.4, 23.4),),
+    "hind.R": ((19.8, 28.8),),
 }
 
 
@@ -24,4 +24,4 @@ def build(rig, start):
     key_all(rig, start + FRAMES - 8, exclude=("neck", "head"))
     key_all(rig, start + FRAMES)
     plant_all(rig, start + FRAMES)
-    return finish(rig, start, footsteps=(first_points, footprints(), STEPS))
+    return finish(rig, start, footsteps=(first_points, footprints(), AIR))

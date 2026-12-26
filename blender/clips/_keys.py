@@ -185,8 +185,13 @@ def finish(rig, start, *, linear_paths=(), footsteps=None, paw_rotation=None):
     return strip(rig, action, action.name, start)
 
 
-def step_paws(rig, action, first_points, last_points, intervals):
-    """Lift each repositioning paw instead of dragging it through the floor."""
+def step_paws(rig, action, first_points, last_points, air):
+    """Lift each repositioning paw, over its one AIR interval, instead of dragging it."""
+    # Rounding returns the fraction a frame was written from: 10.8 / 36 is not 0.3.
+    intervals = {
+        (limb, side): [round(frame / _timing[1], 9) for frame in air[f"{limb}.{side}"][0]]
+        for limb, side in PAWS
+    }
     first, last = action.frame_range
     times = {first + sample / 4 for sample in range(round((last - first) * 4) + 1)}
     times.update(first + phase * (last - first) for span in intervals.values() for phase in span)

@@ -5,6 +5,7 @@ from _keys import begin, endpoints, finish, key_bone, paw_target
 NAME = "play"
 LOOP = True
 FRAMES = 90
+AIR = {"front.L": ((55, 84),)}
 
 
 def build(rig, start):

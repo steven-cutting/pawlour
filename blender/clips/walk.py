@@ -12,6 +12,26 @@ FRAMES = 30
 STRIDE = 1.0
 STANCE = 0.65
 PHASES = (("hind", "L", 0.0), ("front", "L", 0.25), ("hind", "R", 0.5), ("front", "R", 0.75))
+# What the checkers and the exporter read: each paw's flight in event frames,
+# split where it crosses the loop's seam. build() holds it to PHASES and STANCE.
+AIR = {
+    "hind.L": ((19.5, 30),),
+    "front.L": ((0, 7.5), (27, 30)),
+    "hind.R": ((4.5, 15),),
+    "front.R": ((12, 22.5),),
+}
+
+
+def flights():
+    """AIR as PHASES and STANCE imply it."""
+    air = {}
+    for limb, side, phase in PHASES:
+        lift = round(FRAMES * ((phase + STANCE) % 1), 6)
+        land = round(lift + FRAMES * (1 - STANCE), 6)
+        air[f"{limb}.{side}"] = (
+            ((lift, land),) if land <= FRAMES else ((0, land - FRAMES), (lift, FRAMES))
+        )
+    return air
 
 
 def flight_rotation(name, cycle):
@@ -25,6 +45,8 @@ def flight_rotation(name, cycle):
 
 
 def build(rig, start):
+    if flights() != AIR:
+        raise ValueError("walk: AIR disagrees with PHASES and STANCE")
     begin(rig, NAME, "standing", start, FRAMES)
     endpoints(rig, start, FRAMES, all_ik=True)
     # Include each paw's exact liftoff and landing, including across the seam.
