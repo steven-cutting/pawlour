@@ -2,64 +2,129 @@
   "clips": [
     {
       "name": "drink",
-      "seconds": 1.9666666984558105,
+      "seconds": 3.8333332538604736,
       "loop": true,
-      "stride": 0
+      "stride": 0,
+      "turn": 0,
+      "loopFrom": 0.6609195265276679,
+      "marks": {}
     },
     {
       "name": "eat",
-      "seconds": 1.9666666984558105,
+      "seconds": 4.233333110809326,
       "loop": true,
-      "stride": 0
+      "stride": 0,
+      "turn": 0,
+      "loopFrom": 0.6614582985639572,
+      "marks": {}
     },
     {
       "name": "idle.sit",
       "seconds": 3.9666666984558105,
       "loop": true,
-      "stride": 0
+      "stride": 0,
+      "turn": 0,
+      "loopFrom": 0,
+      "marks": {}
     },
     {
       "name": "idle.stand",
       "seconds": 3.9666666984558105,
       "loop": true,
-      "stride": 0
+      "stride": 0,
+      "turn": 0,
+      "loopFrom": 0,
+      "marks": {}
+    },
+    {
+      "name": "jump",
+      "seconds": 1.1666666269302368,
+      "loop": false,
+      "stride": 0,
+      "turn": 0,
+      "loopFrom": 0,
+      "marks": {
+        "takeoff": 0.3240740630361769,
+        "landing": 0.7129629386795893
+      }
     },
     {
       "name": "lie",
       "seconds": 1.1666666269302368,
       "loop": false,
-      "stride": 0
+      "stride": 0,
+      "turn": 0,
+      "loopFrom": 0,
+      "marks": {}
     },
     {
       "name": "pet",
       "seconds": 1.9666666984558105,
       "loop": false,
-      "stride": 0
+      "stride": 0,
+      "turn": 0,
+      "loopFrom": 0,
+      "marks": {}
     },
     {
       "name": "play",
-      "seconds": 2.9666666984558105,
+      "seconds": 5.099999904632568,
       "loop": true,
-      "stride": 0
+      "stride": 0,
+      "turn": 0,
+      "loopFrom": 0.46363635496659716,
+      "marks": {
+        "grab": 1.8545454198663887,
+        "drop": 3.642857074737549,
+        "pat": 4.2389609596946025,
+        "tap": 4.570129784670743
+      }
     },
     {
       "name": "sit",
       "seconds": 0.9666666388511658,
       "loop": false,
-      "stride": 0
+      "stride": 0,
+      "turn": 0,
+      "loopFrom": 0,
+      "marks": {}
     },
     {
       "name": "sleep",
       "seconds": 5.9666666984558105,
       "loop": true,
-      "stride": 0
+      "stride": 0,
+      "turn": 0,
+      "loopFrom": 0,
+      "marks": {}
+    },
+    {
+      "name": "turn.left",
+      "seconds": 0.6333333253860474,
+      "loop": true,
+      "stride": 0,
+      "turn": 50,
+      "loopFrom": 0,
+      "marks": {}
+    },
+    {
+      "name": "turn.right",
+      "seconds": 0.6333333253860474,
+      "loop": true,
+      "stride": 0,
+      "turn": -50,
+      "loopFrom": 0,
+      "marks": {}
     },
     {
       "name": "walk",
-      "seconds": 0.9666666388511658,
+      "seconds": 0.6333333253860474,
       "loop": true,
-      "stride": 1
+      "stride": 1.5,
+      "turn": 0,
+      "loopFrom": 0,
+      "marks": {}
     }
   ],
-  "height": 3.11312993250124
+  "height": 3.1131492704257653
 }

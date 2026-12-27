@@ -6,9 +6,22 @@ import { assetName } from './cabin';
 import type { Cabin } from './cabin';
 import { ink } from './materials';
 
+/** `biscuit.clips.json`: what each clip's script states about it, in seconds and model units. */
 export interface ClipTable {
   height: number;
-  clips: readonly { name: string; seconds: number; loop: boolean; stride: number }[];
+  clips: readonly {
+    name: string;
+    seconds: number;
+    loop: boolean;
+    /** Ground covered per cycle, for the runtime to move her by. */
+    stride: number;
+    /** Degrees turned per cycle, left positive, for the runtime to turn her by. */
+    turn: number;
+    /** Where a loop's repeating part starts; what comes before it plays once. */
+    loopFrom: number;
+    /** The moments in the clip the runtime acts on, by name. */
+    marks: Readonly<Record<string, number | undefined>>;
+  }[];
 }
 
 // Kept equal to blender/model/rig.json by scene-assets.test.ts, without shipping

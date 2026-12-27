@@ -87,7 +87,7 @@ def key_bone(rig, bone, frame, rotation=None, location=None):
             target.keyframe_insert("location", frame=frame, group=bone)
 
 
-def ik_on(rig, limb, side, frame):
+def ik_on(rig, limb, side, frame, pole=None):
     frame = at(frame)
     target = rig.pose.bones[f"CTRL.{limb}.paw.{side}"]
     target["IK influence"] = 1.0
@@ -95,11 +95,16 @@ def ik_on(rig, limb, side, frame):
     # The approved bones use +Y roll. Their native forward poles produce a
     # quarter-turn axial twist; a lateral pole preserves the bend plane.
     joint = _joints[limb, side]
-    pole = rig.pose.bones[f"CTRL.{limb}.bend.{side}"]
-    goal = joint.lerp(_contacts[limb, side], 0.5) + Vector((1, 0, 0))
+    bend = rig.pose.bones[f"CTRL.{limb}.bend.{side}"]
+    if pole is None:
+        goal = joint.lerp(_contacts[limb, side], 0.5) + Vector((1, 0, 0))
+    else:
+        # Opt-in: an offset from the joint itself. Level with it, the bend plane
+        # stays fore-and-aft however far the paw sweeps under the joint.
+        goal = joint + Vector(pole)
     goal.z -= _base["root"]["location"][1]
-    pole.location = pole.bone.matrix_local.to_3x3().inverted() @ (goal - pole.bone.head_local)
-    pole.keyframe_insert("location", frame=frame, group=pole.name)
+    bend.location = bend.bone.matrix_local.to_3x3().inverted() @ (goal - bend.bone.head_local)
+    bend.keyframe_insert("location", frame=frame, group=bend.name)
 
 
 def ik_off(rig, frame, limb=None, side=None):
@@ -186,30 +191,56 @@ def finish(rig, start, *, linear_paths=(), footsteps=None, paw_rotation=None):
 
 
 def step_paws(rig, action, first_points, last_points, air):
-    """Lift each repositioning paw, over its one AIR interval, instead of dragging it."""
+    """Step each paw through its AIR flights instead of dragging it."""
     # Rounding returns the fraction a frame was written from: 10.8 / 36 is not 0.3.
-    intervals = {
-        (limb, side): [round(frame / _timing[1], 9) for frame in air[f"{limb}.{side}"][0]]
+    flights = {
+        (limb, side): [
+            [round(frame / _timing[1], 9) for frame in flight] for flight in air[f"{limb}.{side}"]
+        ]
         for limb, side in PAWS
     }
     first, last = action.frame_range
     times = {first + sample / 4 for sample in range(round((last - first) * 4) + 1)}
-    times.update(first + phase * (last - first) for span in intervals.values() for phase in span)
+    times.update(
+        first + phase * (last - first)
+        for spans in flights.values()
+        for span in spans
+        for phase in span
+    )
     for frame in sorted(times):
         bpy.context.scene.frame_set(math.floor(frame), subframe=frame % 1)
         root = rig.pose.bones["root"].matrix.translation.copy()
         cycle = (frame - first) / (last - first)
         for limb, side in PAWS:
-            takeoff, landing = intervals[limb, side]
-            progress = min(1, max(0, (cycle - takeoff) / (landing - takeoff)))
-            eased = progress * progress * (3 - 2 * progress)
-            point = first_points[limb, side].lerp(last_points[limb, side], eased)
-            point.z += 0.13 * math.sin(math.pi * progress)
+            start, end = first_points[limb, side], last_points[limb, side]
+            airtime = sum(landing - takeoff for takeoff, landing in flights[limb, side])
+            travelled = height = 0
+            # A paw with several flights shares its way among them by their length,
+            # and a short step is a low one: a paw that barely moves barely lifts.
+            for takeoff, landing in flights[limb, side]:
+                share = (landing - takeoff) / airtime
+                progress = min(1, max(0, (cycle - takeoff) / (landing - takeoff)))
+                travelled += share * progress * progress * (3 - 2 * progress)
+                # It peels off and sets down without vertical speed or acceleration:
+                # a nearly straight leg snaps at the elbow when its paw leaves faster.
+                lift = min(0.08, share * (end - start).length / 2)
+                height += lift * math.sin(math.pi * progress) ** 3
+            point = start.lerp(end, travelled)
+            point.z += height
             target = rig.pose.bones[f"CTRL.{limb}.paw.{side}"]
             target.location = target.bone.matrix_local.to_3x3().inverted() @ (
                 point - target.bone.head_local - root
             )
             target.keyframe_insert("location", frame=frame, group=target.name)
+            # The pole stays beside the middle of the limb, as ik_on places it:
+            # one left behind splays the elbow and opens the sweater's sleeve.
+            joint = rig.pose.bones[f"{limb}.{'upper' if limb == 'front' else 'thigh'}.{side}"]
+            pole = rig.pose.bones[f"CTRL.{limb}.bend.{side}"]
+            goal = joint.head.lerp(point, 0.5) + Vector((1, 0, 0)) - root
+            pole.location = pole.bone.matrix_local.to_3x3().inverted() @ (
+                goal - pole.bone.head_local
+            )
+            pole.keyframe_insert("location", frame=frame, group=pole.name)
     for curve in curves(action):
         if curve.data_path.startswith('pose.bones["CTRL.') and curve.data_path.endswith(
             ".location"

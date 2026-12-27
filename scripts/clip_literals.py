@@ -65,6 +65,9 @@ def number(text):
 
 def read_clip(source):
     """The literals of one clip script, by their own names, defaults filled in."""
+    # JavaScript ends a line at these and Python does not, so neither reads past one.
+    if "\u2028" in source or "\u2029" in source:
+        raise ValueError("clip script must not contain a Unicode line separator")
     text = {name: literal(source, name) for name in ("NAME", "LOOP", "FRAMES")}
     missing = [name for name, value in text.items() if not value]
     if missing:

@@ -30,6 +30,7 @@ import { biscuitRamp, cabinRamp, disc, fireStill, paint, vignette } from './mate
 import { renderOnce } from './still';
 import { createFrameLoop, createMotion } from './motion';
 import { createIdle } from './idle';
+import { createToy } from './toy';
 import { createFire } from './fire';
 import { createWeather } from './weather';
 
@@ -160,6 +161,7 @@ export function createScene(
   let stillFire: ReturnType<typeof fireStill> | undefined;
   let motion: ReturnType<typeof createMotion> | undefined;
   let idle: ReturnType<typeof createIdle> | undefined;
+  let toy: ReturnType<typeof createToy> | undefined;
   let fire: ReturnType<typeof createFire> | undefined;
   let weather: ReturnType<typeof createWeather> | undefined;
   let pendingTexture: Texture | undefined;
@@ -204,7 +206,14 @@ export function createScene(
   };
   const transforms = (): void => {
     if (!biscuit || !contact) return;
-    contact.position.copy(biscuit.root.position).y += 0.002;
+    // Her shadow lies on what is under her, and thins as she leaves it.
+    const { position } = biscuit.root;
+    const gait = live ? motion?.gait : undefined;
+    const ground = gait?.jump === undefined ? position.y : gait.ground;
+    const lift = Math.max(0, position.y - ground);
+    contact.position.set(position.x, ground + 0.002, position.z);
+    contact.scale.setScalar(1 / (1 + 2 * lift));
+    contact.material.opacity = 0.4 * Math.max(0, 1 - lift / 0.5);
     world.updateMatrixWorld(true);
   };
   // Biscuit's triangles alone, for the budget: the effects, lights and discs
@@ -221,14 +230,16 @@ export function createScene(
       if (!live) {
         biscuit.apply(state, cabin);
         biscuit.stop();
+        idle?.reset();
         live = true;
       }
       motion?.apply(state);
       motion?.update(0);
       idle?.clear();
-      idle?.update(state, 0);
+      idle?.update(state, 0, motion?.gait);
     } else {
       if (live) motion?.reset();
+      toy?.reset();
       live = false;
       biscuit.apply(state, cabin);
     }
@@ -266,7 +277,8 @@ export function createScene(
       // An arrival callback may synchronously apply a motion-off state.
       if (!canAnimate()) return;
       idle?.clear();
-      idle?.update(state, dt);
+      idle?.update(state, dt, motion?.gait);
+      toy?.update(dt, motion?.playing('play'));
       lights?.update(dt, fire?.update(dt, camera));
       weather?.update(dt, camera);
       transforms();
@@ -302,6 +314,7 @@ export function createScene(
     stillFire = undefined;
     motion = undefined;
     idle = undefined;
+    toy = undefined;
     fire = undefined;
     weather = undefined;
     live = false;
@@ -387,6 +400,9 @@ export function createScene(
       onReached: options.onReached
     });
     idle = createIdle(biscuit, cabin, random);
+    const head = biscuit.bones.get('head');
+    const play = assets.clips.clips.find((clip) => clip.name === 'play');
+    if (head && play) toy = createToy(cabin.items.toy, head, play.marks);
     fire = createFire(cabin, texture.value, random);
     world.add(fire.root);
     pendingTexture = undefined;

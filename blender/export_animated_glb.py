@@ -30,6 +30,7 @@ def export_sampling(rig, clips):
     if scene.render.fps != 30 or scene.render.fps_base != 1:
         raise ValueError("Expected the authored 30 fps timeline")
     events = {}
+    held = set()
     for track in rig.animation_data.nla_tracks:
         if len(track.strips) != 1:
             raise ValueError(f"{track.name}: expected one clip strip")
@@ -38,6 +39,17 @@ def export_sampling(rig, clips):
         if strip.scale != 1 or strip.repeat != 1:
             raise ValueError(f"{track.name}: expected an unscaled, unrepeated source strip")
         clip = declared[track.name]
+        # A clip keyed as one pose and nothing else, as sleep is: nothing moves by more
+        # than the solved paws' rounding.
+        if all(
+            abs(key.co.y - curve.keyframe_points[0].co.y) < 1e-4
+            for layer in strip.action.layers
+            for action_strip in layer.strips
+            for bag in action_strip.channelbags
+            for curve in bag.fcurves
+            for key in curve.keyframe_points
+        ):
+            held.add(track.name)
         if clip["AIR"] and (clip["STRIDE"] or clip["TURN"]):
             # Event frame f of FRAMES falls at that fraction of the strip.
             frames = {
@@ -64,7 +76,7 @@ def export_sampling(rig, clips):
     scene.render.fps *= SAMPLES_PER_FRAME
     scene.frame_set(SAMPLES_PER_FRAME)
     print(f"Export sampling: {scene.render.fps} Hz; original actions and durations preserved")
-    return events
+    return events, held
 
 
 def portable_material(source):
@@ -207,7 +219,8 @@ def required_correctives(rig, spec):
     return result
 
 
-def verify(path, spec, clips, corrective_required, events):
+def verify(path, spec, clips, corrective_required, sampling):
+    events, held = sampling
     document, binary = glb.read_glb(path)
     animations = document.get("animations", [])
     if sorted(animation["name"] for animation in animations) != sorted(clips):
@@ -244,7 +257,8 @@ def verify(path, spec, clips, corrective_required, events):
         start, end = clips[name]
         if abs(duration - (end - start) / 30) > 0.00001:
             raise ValueError(f"{name}: exported duration does not match the strip")
-        if samples != round((end - start) * SAMPLES_PER_FRAME) + 1:
+        # A clip keyed as one pose is all constant channels, each reduced to its endpoints.
+        if samples != (2 if name in held else round((end - start) * SAMPLES_PER_FRAME) + 1):
             raise ValueError(f"{name}: exported samples do not cover the original frame grid")
         for values in inputs:
             if len(values) <= 2:
@@ -310,7 +324,7 @@ def main():
         for track in rig.animation_data.nla_tracks
     }
     corrective_required = required_correctives(rig, spec)
-    events = export_sampling(rig, clips)
+    sampling = export_sampling(rig, clips)
     parts = sorted(
         (obj for obj in bpy.context.scene.objects if obj.type == "MESH" and obj.get("base_part")),
         key=lambda obj: obj.name,
@@ -354,7 +368,7 @@ def main():
         export_image_format="AUTO",
     )
     canonical_joint_order(out, spec)
-    verify(out, spec, clips, corrective_required, events)
+    verify(out, spec, clips, corrective_required, sampling)
 
 
 if __name__ == "__main__":

@@ -413,7 +413,10 @@ describe('asset pipeline contracts', () => {
       `${header}AIR = {"front.L": ((8, 22))}\n`,
       `${header}AIR = {"middle.L": ((8, 22),)}\n`,
       `${header}AIR = {"front.L": ((8, 22), (20, 30))}\n`,
-      `${header}AIR = {"front.L": ((8, 41),)}\n`
+      `${header}AIR = {"front.L": ((8, 41),)}\n`,
+      // Spaces and line ends only one of the two languages would take as such.
+      `${header}MARKS = {"takeoff":\u00a010}\n`,
+      `${header}# a note\u2028STRIDE = 2\n`
     ];
     const sources = [...scripts, ...accepted, ...refused];
     const python = spawnSync('uv', ['run', '--frozen', 'python', 'scripts/clip_literals.py'], {

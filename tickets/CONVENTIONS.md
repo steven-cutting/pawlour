@@ -105,7 +105,8 @@ Decisions, taken on 2026-09-25:
    object ships; its interaction is v1.1).
 10. **Idle behaviour**: breathing, ear twitch, tail sway procedural and always on; head
     turns toward the last tap; behaviour biased by phase. Yawn, stretch and circling are
-    v1.1 clips.
+    v1.1 clips. (The sway is a wag as wide as what she is doing, and her ears and the
+    rest of her tail swing on springs behind every movement; corrected by P23.)
 11. **Interactions beyond items**: pet her; photo mode as a plain PNG download. No
     caption log, no fire stoking in v1.
 12. **One rendering register per layer** (§5): Biscuit is P5 system 1, cel-over-gradient
@@ -566,7 +567,9 @@ on an NLA track named `<name>` starting at frame `start`, and returns the last f
 used plus one. `blender/build_clips.py` opens `blender/model/biscuit-poseable.blend`,
 sets the scene to 30 fps, imports every script under `blender/clips/` in name order,
 calls each `build`, and saves `blender/out/biscuit-clips.blend` (gitignored). The
-committed `.blend` is never modified: it stays byte-identical to D's.
+committed `.blend` is never modified: it stays byte-identical to D's. (Before the first
+clip is keyed the build gives each of the sweater's correctives back its own shape, which
+the approved file saved stacked on one another: decision 0017; corrected by P23.)
 
 Rules every clip obeys:
 
@@ -591,7 +594,13 @@ Rules every clip obeys:
   the frame after the strip would extend the action's range into the export and break
   the loop).
 - **Loops loop.** `idle.stand`, `idle.sit`, `walk`, `sleep`, `drink`, `eat`, `play`
-  have identical first and last frames. `sit`, `lie` and `pet` are one-shot.
+  have identical first and last frames. `sit`, `lie` and `pet` are one-shot. (A loop may
+  declare `LOOP_FROM`: `drink`, `eat` and `play` play a lead-in from the standing pose
+  once and repeat from that frame, which is the frame their last equals. `turn.left` and
+  `turn.right` are loops and `jump` is one-shot. Each script declares its own name,
+  length, loop, travel, turn, marks and the frames each paw is off the floor, and every
+  tool reads them from it; `docs/how-to/author-a-clip.md` owns the list. Corrected by
+  P23.)
 - **`pet` is additive.** It is authored on `standing.json`, moves only `neck`, `head`,
   `tail.1`, `ear.1.L` and `ear.1.R`, and keys every other bone constant at the preset, so
   the runtime can turn it into an additive clip (a constant channel becomes an identity
@@ -601,7 +610,9 @@ Rules every clip obeys:
   dragged the planted feet. Stance-specific leg corrections would not remain
   valid when the same additive clip plays over sitting.
 - **The correctives take care of themselves**: the drivers stay on the shape keys and
-  the exporter bakes them (§1 fact 4). No clip keyframes a shape key.
+  the exporter bakes them (§1 fact 4). No clip keyframes a shape key. (A shoulder's
+  corrective at full strength still pushes its sleeve out a third of a unit, so a clip
+  keeps the upper foreleg's turn from its bind pose modest; corrected by P23.)
 - **Every clip has a contact sheet**: `scripts/contact_sheet.py <name>` renders twelve
   evenly spaced frames from a fixed review camera, not the hearth camera's angle
   (corrected by P11), with `render.py`'s settings into
@@ -612,16 +623,18 @@ The core set, with duration, kind and what it must read as:
 
 | Clip | Samples at 30 fps (`FRAMES`; a clip lasts `(FRAMES − 1) / 30` s, corrected by P11) | Kind | Reads as |
 | --- | --- | --- | --- |
-| `idle.stand` | 120 | loop | standing, weight shifting once, head turning a little; the P02 proof clip |
-| `idle.sit` | 120 | loop | sitting, ears settling, one look aside |
-| `walk` | 30 | loop | one stride cycle, four-beat, head level, tail up; `STRIDE` 1.0 model units, recorded by §4.3, and planted paws travel `STRIDE × STANCE` during stance (P04; corrected by P11) |
+| `idle.stand` | 120 | loop | standing, her weight settling onto one hip and back; the P02 proof clip (no scripted look: the runtime looks; corrected by P23) |
+| `idle.sit` | 120 | loop | sitting, one small settle of the chest, the head following (corrected by P23) |
+| `walk` | 20 | loop | one stride cycle, four-beat, hips and shoulders rising over the leg that carries them, head level; `STRIDE` 1.5 model units, recorded by §4.3, and planted paws travel `STRIDE × STANCE` during stance (P04; corrected by P11; corrected by P23) |
+| `turn.left`, `turn.right` | 20 | loop | a turn on the spot on the walk's footfalls, `TURN` ±50 degrees a cycle, which the runtime yaws her by (P23) |
+| `jump` | 36 | one-shot | crouch, spring, flight and landing in place, with `takeoff` and `landing` marked; the runtime carries her along the arc between the marks (P23) |
 | `sit` | 30 | one-shot | standing to sitting |
 | `lie` | 36 | one-shot | sitting to lying, head coming down last |
-| `sleep` | 180 | loop | lying, slow breath (the runtime adds the rest), head turned away from the hearth camera or under a foreleg (`PRD.md`, her eyes stay open) |
-| `drink` | 60 | loop | head down to a bowl, small lapping nods |
-| `eat` | 60 | loop | head down, a chewing motion, one glance up |
-| `play` | 90 | loop | a shake of the head with the toy, a drop, a paw at it |
-| `pet` | 60 | one-shot, additive | a lean into the touch, tail up, ear back, settle, played over the running clip |
+| `sleep` | 180 | loop | lying still (the runtime breathes for her; corrected by P23), head turned away from the hearth camera or under a foreleg (`PRD.md`, her eyes stay open) |
+| `drink` | 116 | loop from 20 | down to the bowl once, then lapping in bursts with a swallow between (corrected by P23) |
+| `eat` | 128 | loop from 20 | down to the bowl once, then a bite, chewing, one glance up (corrected by P23) |
+| `play` | 154 | loop from 14 | a play bow, a pounce on the rope, a shake of it, a drop, a pat and a tap, each marked for the rope (corrected by P23) |
+| `pet` | 60 | one-shot, additive | pressing up into the touch at once, ears back, tail root lifting, a slow settle, played over the running clip |
 
 v1.1: `yawn`, `stretch`, `circle` (three turns then `lie`), `treat` (sit, take, chew),
 `look` (a head turn to a direction the runtime blends).
@@ -688,8 +701,12 @@ $gt meshopt ai_tmp/<name>.6.glb  src/lib/assets/<name>.glb --level medium --quan
 then writes `src/lib/assets/biscuit.clips.json`:
 
 ```json
-{ "clips": [ { "name": "walk", "seconds": 0.9666666388511658, "loop": true, "stride": 1 }, ... ], "height": 3.11312993250124 }
+{ "clips": [ { "name": "walk", "seconds": 0.6333333253860474, "loop": true, "stride": 1.5, "turn": 0, "loopFrom": 0, "marks": {} }, ... ], "height": 3.1131492704257653 }
 ```
+
+(`turn` is the clip's `TURN` in degrees a cycle, `loopFrom` its `LOOP_FROM` in seconds
+and `marks` its `MARKS` in seconds, each read from the clip's script as `stride` is;
+corrected by P23.)
 
 `seconds` from the GLB's animation samplers, `loop` from §4.1, `stride` (model units of
 forward travel per cycle, read as a literal from `blender/clips/walk.py`; the runtime
@@ -728,6 +745,10 @@ becomes **0.55 units** (a miniature poodle to the top of the topknot); the facto
 computed, never hard-coded. An empty's forward is its local −Z. Walking speed is
 `stride × scale / seconds` of the `walk` clip, with `stride` in model units (1.0):
 0.18276 scene units a second as P07b measured, so the feet do not slide (corrected by P11).
+(`stride` is 1.5 over 19 frames since P23: 0.418 scene units a second, a small dog's
+walk. Her turning rate is the turn clips' `turn` over their length the same way, and a
+spot more than 0.03 above or below the waypoint it is reached from is leapt on the arc
+gravity gives, the scene being in metres; corrected by P23.)
 
 ### 5.2 The `cabin.glb` contract
 
@@ -852,13 +873,22 @@ which:
   `stand` reverses, by `timeScale = -1`, the clips that reach the pose she is leaving,
   `lie` then `sit` from lying and `sit` alone from sitting; `pet` is an additive action
   layered over the interrupted activity's clip, which keeps playing), the lights, the
-  fire level, the weather, the phase.
+  fire level, the weather, the phase. (Since P23 `walk.ts` gathers and sheds speed,
+  leans round corners, turns on the spot with the turn clips and leaps what she cannot
+  step onto, and `motion.ts` keeps every clip's time itself and eases each clip's share
+  of her pose, the mixer only blending; `docs/explanation/rendering.md` owns the
+  account. Corrected by P23.)
 - Layers procedural idle (`idle.ts`) on top of any clip: a breathing scale on `chest` of
   ±1.5% at 0.25 Hz, an ear twitch on `ear.1.L` or `ear.1.R` every 6–14 s, a tail sway on
   `tail.1`–`tail.3` of ±8° at 0.4 Hz while standing or sitting, a head turn toward
   `lookAt` (a floor point, or an item resolved to its node's position) on `neck` and
   `head` limited to ±40° and eased over 400 ms. Bone names
   are `rig.json`'s; the runtime finds them by name and refuses a GLB missing one.
+  (Since P23 the breath's rate and depth follow what she is doing, the sway is a wag on
+  `tail.1` as wide as her mood, the look leads with her head and lets go after four
+  seconds, and `ear.1`–`ear.3` and `tail.2`–`tail.7` hang on damped springs,
+  `follow.ts`; the rope is moved by `toy.ts` on the play clip's marks. Corrected by
+  P23.)
 - Draws the fire (`fire.ts`): three camera-facing planes at `fire.anchor` stacked in
   depth, each an eight-frame flipbook of a cel flame (three value steps, drawn by P07b
   as a 256×2048 WebP under `src/lib/assets/`), advanced at 8 fps out of phase; embers as

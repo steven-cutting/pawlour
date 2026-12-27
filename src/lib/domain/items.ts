@@ -29,9 +29,9 @@ export interface Plan {
 }
 
 /*
- * The bed and the chair share the same pair of clips on the way down: a real
- * climb onto the chair is a later clip, and when it arrives only this table
- * changes. `spot` names the node in the room she ends up at.
+ * The bed and the chair share the same pair of clips on the way down. Getting
+ * up onto either is the end of the walk there, which the scene leaps. `spot`
+ * names the node in the room she ends up at.
  */
 const PLANS: Readonly<Record<WalkItem, Plan>> = {
   bed: { transitions: ['sit', 'lie'], activity: 'sleep', settled: 'sleep.bed', spot: 'spot.bed' },

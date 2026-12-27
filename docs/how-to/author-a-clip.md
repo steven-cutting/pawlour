@@ -86,8 +86,8 @@ written as two intervals, one ending at `FRAMES` and one starting at `0`.
   moves the opposite way in the clip, exactly as much. In a loop that travels or turns, a
   paw planted at the last frame stays planted through the seam. No sole ever goes below
   the floor, in the air or out of it.
-- **Start and end on the approved poses.** `idle.stand`, `walk`, `drink`, `eat`, `play`
-  and `pet` start from `standing`; `idle.sit` from `sitting`; `sleep` from `lying`. `sit`
+- **Start and end on the approved poses.** `idle.stand`, `walk`, `turn.left`,
+  `turn.right`, `jump`, `drink`, `eat`, `play` and `pet` start from `standing`; `idle.sit` from `sitting`; `sleep` from `lying`. `sit`
   goes standing to sitting and `lie` sitting to lying; the runtime plays them in reverse
   to stand up. Clip-level limb corrections are allowed so the soles rest on the ground;
   the pose files themselves never change.
@@ -103,21 +103,45 @@ written as two intervals, one ending at `FRAMES` and one starting at `0`.
   playing. Keep any lean above the legs: a lean through the spine drags planted feet.
 - **Leave the sweater alone.** Its corrective shape keys are driven by the bones, and
   the exporter bakes them. No clip keyframes a shape key.
+- **Leave what swings to the runtime.** No clip keys an ear or `tail.2` to `tail.7`:
+  they hang on springs in the runtime and follow whatever the clip does to her head and
+  the root of her tail. `tail.1` is keyed for carriage only, and `pet` alone may key
+  `ear.1`. Breathing, the look toward a tap, the wag and the flick of an ear are the
+  runtime's too, so no clip breathes, wags or flicks an ear, and a clip moves her head
+  only as part of what it shows her doing: the glance up from her food, the shake of
+  the rope.
+- **The gait is one set.** `walk`, `turn.left` and `turn.right` are blended in step, a
+  stride of one against a stride of another: they have the same `FRAMES` and the same
+  `AIR`, and `turn.right` turns as far as `turn.left` the other way. The runtime
+  refuses a set whose lengths differ or whose turns are not mirrored, and the walk's
+  and the turns' own builds refuse an `AIR` that is not the footfalls they key.
+- **`jump` is stretched over a real arc.** It is authored in place, with `takeoff` and
+  `landing` in `MARKS` where the hind paws leave the floor and the front paws meet it.
+  The runtime plays what is before `takeoff` on the spot, carries her along the arc
+  gravity gives while it plays the frames between the marks over the arc's own time,
+  and plays the rest where she lands, all but the last 0.12 s, which is blended into
+  what she does next: she must have settled by then. So the frames between the marks
+  pose her about a point that moves in a straight line, and must still read when they
+  are played slower or faster than they were keyed.
+- **`play` marks what the rope does.** `grab`, where it is in her mouth; `drop`, where
+  she lets go; `pat` and `tap`, where a paw knocks it.
 
 ## The clips
 
 | Clip | Samples at 30 fps | Kind | Reads as |
 | --- | --- | --- | --- |
-| `idle.stand` | 120 | loop | standing, weight shifting once, head turning a little |
-| `idle.sit` | 120 | loop | sitting, ears settling, one look aside |
-| `walk` | 30 | loop | one four-beat stride cycle, tail up |
-| `sit` | 30 | one-shot | standing to sitting |
-| `lie` | 36 | one-shot | sitting to lying, head coming down last |
-| `sleep` | 180 | loop | lying, head turned away from the hearth camera, because her eyes stay open |
-| `drink` | 60 | loop | head down to a bowl, small lapping nods |
-| `eat` | 60 | loop | head down, a chewing motion, one glance up |
-| `play` | 90 | loop | a shake of the head with the toy, a drop, a paw at it |
-| `pet` | 60 | one-shot, additive | a lean into the touch, tail up, ear back, settle |
+| `idle.stand` | 120 | loop | standing, her weight settling onto one hip and back |
+| `idle.sit` | 120 | loop | sitting, one small settle of the chest with the head following |
+| `walk` | 20 | loop, travels | one four-beat stride: hips and shoulders rising over the leg that carries them, head steady |
+| `turn.left`, `turn.right` | 20 | loop, turns | a turn on the spot, a stride to 50 degrees, on the walk's footfalls |
+| `jump` | 36 | one-shot, marked | a crouch, a spring off the hind legs, forepaws tucked then reaching, a landing that gives |
+| `sit` | 30 | one-shot | standing to sitting, the rump dropping the last of the way and settling |
+| `lie` | 36 | one-shot | sitting to lying, the front paws walked out, the chest landing, the head coming down last |
+| `sleep` | 180 | loop | lying still, head turned away from the hearth camera, because her eyes stay open |
+| `drink` | 116 | loop from 20 | down to the bowl nose first, then laps in bursts with a swallow between |
+| `eat` | 128 | loop from 20 | down to the bowl, a bite, chewing, one glance up, another bite |
+| `play` | 154 | loop from 14, marked | a play bow, a pounce on the rope, a shake of it, a drop, a pat and a tap |
+| `pet` | 60 | one-shot, additive | pressing up into the hand at once, ears back, tail root lifting, a slow settle |
 
 Yawn, stretch, circling, the treat and a directed look are later clips.
 

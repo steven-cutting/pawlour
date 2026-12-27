@@ -26,12 +26,14 @@ import { assetIO } from './asset_io.mjs';
 export const paws = ['front.L', 'front.R', 'hind.L', 'hind.R'];
 
 const number = String.raw`\d+(?:\.\d+)?`;
-const pair = String.raw`\(\s*(${number})\s*,\s*(${number})\s*\)`;
-const spans = String.raw`\(\s*${pair}\s*,(?:\s*${pair}\s*,)*(?:\s*${pair})?\s*\)`;
-const mark = String.raw`"([a-z]+(?:\.[a-z]+)*)"\s*:\s*(${number})`;
-const flight = String.raw`"((?:front|hind)\.[LR])"\s*:\s*(${spans})`;
+// Python's `\s` under re.ASCII: JavaScript's own takes in every Unicode space.
+const s = String.raw`[ \t\n\r\f\v]*`;
+const pair = String.raw`\(${s}(${number})${s},${s}(${number})${s}\)`;
+const spans = String.raw`\(${s}${pair}${s},(?:${s}${pair}${s},)*(?:${s}${pair})?${s}\)`;
+const mark = String.raw`"([a-z]+(?:\.[a-z]+)*)"${s}:${s}(${number})`;
+const flight = String.raw`"((?:front|hind)\.[LR])"${s}:${s}(${spans})`;
 /** @param {string} entry */
-const dict = (entry) => String.raw`\{\s*(?:${entry}\s*(?:,\s*${entry}\s*)*,?\s*)?\}`;
+const dict = (entry) => String.raw`\{${s}(?:${entry}${s}(?:,${s}${entry}${s})*,?${s})?\}`;
 const grammar = {
   NAME: String.raw`"[a-z]+(?:\.[a-z]+)?"`,
   LOOP: 'True|False',
@@ -68,6 +70,10 @@ function literal(source, name) {
  * @returns {Clip}
  */
 export function readClip(source) {
+  // JavaScript ends a line at these and Python does not, so neither reads past one.
+  if (/[\u2028\u2029]/.test(source)) {
+    throw new Error('clip script must not contain a Unicode line separator');
+  }
   const text = {
     NAME: literal(source, 'NAME'),
     LOOP: literal(source, 'LOOP'),

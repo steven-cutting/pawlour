@@ -19,8 +19,34 @@ def load_module(name, path):
     return module
 
 
+def unstack_correctives(fabric):
+    """Give each sweater corrective the one shape `src/rig.py` describes for it.
+
+    The approved file saved every corrective on top of all those before it, so the right
+    shoulder's key pushed the left sleeve out too, and each hip's pushed both.
+    """
+    basis, *keys = fabric.data.shape_keys.key_blocks
+
+    def read(key):
+        flat = [0.0] * (3 * len(key.data))
+        key.data.foreach_get("co", flat)
+        return flat
+
+    rest = read(basis)
+    stacked = [0.0] * len(rest)
+    for key in keys:
+        saved = [value - base for value, base in zip(read(key), rest, strict=True)]
+        own = [moved - under for moved, under in zip(saved, stacked, strict=True)]
+        key.data.foreach_set("co", [base + moved for base, moved in zip(rest, own, strict=True)])
+        stacked = [under + moved for under, moved in zip(stacked, saved, strict=True)]
+        # A shape saved on its own grows when the others are taken from it.
+        if sum(map(abs, own)) > sum(map(abs, saved)):
+            raise ValueError(f"{key.name} is not stacked on the others: drop unstack_correctives")
+
+
 def main():
     bpy.ops.wm.open_mainfile(filepath=str(ROOT / "model/biscuit-poseable.blend"))
+    unstack_correctives(bpy.data.objects["Sweater.Fabric"])
     scene = bpy.context.scene
     scene.render.fps = 30
     scene.render.fps_base = 1

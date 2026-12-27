@@ -65,12 +65,15 @@ const declared = (name) => {
   return clip;
 };
 /**
- * A sampler's value at a time: the key on it, or between the two around it.
+ * A sampler's value at a time: the key on it, or between the two around it. A rotation
+ * and its negative are the same turn, so between two keys of a rotation the nearer of
+ * the two is taken, as a player takes it.
  * @param {import('@gltf-transform/core').AnimationSampler} sampler
  * @param {number} width
  * @param {number} seconds
+ * @param {boolean} [turning]
  */
-function valueAt(sampler, width, seconds) {
+function valueAt(sampler, width, seconds, turning = false) {
   const times = sampler.getInput().getArray();
   const values = sampler.getOutput().getArray();
   if (times.length < 2) return Array.from(values.slice(0, width));
@@ -81,10 +84,15 @@ function valueAt(sampler, width, seconds) {
   const span = times[next] - times[next - 1];
   let weight = span > 0 ? (seconds - times[next - 1]) / span : 0;
   if (sampler.getInterpolation() === 'STEP') weight = Math.floor(weight);
+  let dot = 0;
+  for (let index = 0; index < width; index += 1)
+    dot += values[(next - 1) * width + index] * values[next * width + index];
+  const sign = turning && dot < 0 ? -1 : 1;
   return Array.from(
     { length: width },
     (_, index) =>
-      values[(next - 1) * width + index] * (1 - weight) + values[next * width + index] * weight
+      values[(next - 1) * width + index] * (1 - weight) +
+      sign * values[next * width + index] * weight
   );
 }
 const additiveBones = new Set(['neck', 'head', 'tail.1', 'ear.1.L', 'ear.1.R']);
@@ -126,9 +134,11 @@ for (const animation of root.listAnimations()) {
       );
     }
     if (clip.LOOP) {
+      const turning = channel.getTargetPath() === 'rotation';
+      const entered = valueAt(channel.getSampler(), width, entry, turning);
       assert(
-        valueAt(channel.getSampler(), width, entry).every(
-          (value, index) => Math.abs(value - last[index]) < 0.0001
+        [1, ...(turning ? [-1] : [])].some((sign) =>
+          entered.every((value, index) => Math.abs(value - sign * last[index]) < 0.0001)
         ),
         `${animation.getName()}: ${channel.getTargetNode().getName()} ${channel.getTargetPath()} loop seam`
       );
@@ -234,10 +244,14 @@ gltf.scene.traverse((node) => {
 const snapshotBones = () =>
   bones.flatMap((bone) => [...bone.position.toArray(), ...bone.quaternion.toArray()]);
 for (const clip of gltf.animations) {
+  // A clip that holds one pose, as sleep does, cannot move her from it: it has to pose
+  // her out of the rest pose. The exporter lets only a clip keyed that way be exported so.
+  const held = clip.tracks.every((track) => track.times.length <= 2);
+  const rest = snapshotBones();
   const action = mixer.clipAction(clip).play();
   mixer.setTime(0);
   const initial = snapshotBones();
-  let moved = false;
+  let moved = held && initial.some((value, index) => Math.abs(value - rest[index]) > 0.0001);
   let maximumCorrective = 0;
   for (const progress of [0, 0.25, 0.5, 0.75]) {
     mixer.setTime(clip.duration * progress);
