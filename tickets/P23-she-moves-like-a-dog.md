@@ -90,8 +90,8 @@ The director and the specification did not need to change. The director waits in
 - Springs for what hangs (`follow.ts`), and an idle layer (`idle.ts`) whose breath,
   look, wag and ear flick follow what she is doing.
 - The rope moves (`toy.ts`): in her mouth, falling, knocked home.
-- All ten clips re-authored to carry weight, and three added: `turn.left`,
-  `turn.right` and `jump`.
+- Nine of the ten clips re-authored to carry weight, `sleep` kept as one held pose
+  without its ear twitch, and three added: `turn.left`, `turn.right` and `jump`.
 - A planted paw stays where it was put down, at full pace and at a full turn on the
   spot, held by a test on the real rig.
 - The clip build gives each of the sweater's correctives back the one shape the model's
@@ -172,7 +172,8 @@ The director and the specification did not need to change. The director waits in
       accept all thirteen clips; the served model is inside its budget.
 - [ ] The maintainer's eye on the thirteen clips and on her in the room: the gate
       `CONVENTIONS.md` §4.1 sets for every clip. See Open points.
-- [ ] `just check` green. See Hand-back notes for what this container could run.
+- [x] `just check` green, with the story tests on the container's Chromium build and
+      not the pinned one. See Hand-back notes.
 
 ## Verification
 
@@ -195,8 +196,8 @@ maintainer's to overturn. Nothing here has had the maintainer's eye.
 **Decisions taken without the maintainer.**
 
 - **A turn is 50 degrees a stride, not 72.** At 72 her hind cuffs crossed and no
-  footfall cured it. She turns on the spot at 79 degrees a second, so a half turn takes
-  2.3 s. `TWIST` in `walk.ts` went from 9 to 6 to ease into the slower turn.
+  footfall cured it. She turns on the spot at up to 79 degrees a second, so a half turn takes
+  about 2.5 s with its ease in and out. `TWIST` in `walk.ts` went from 9 to 6 to ease into the slower turn.
 - **The sweater's correctives are unstacked in the build** (decision 0017). This changes
   an approved look: her left sleeve no longer stands out twice as far as her right, and
   sitting, both sleeve mouths now stand a little off the foreleg where only the right
@@ -234,8 +235,9 @@ not carrying the model defect decision 0017 says it carries; the pages that said
 feet never slide; four smaller untruths in the handbook and this ticket. Left open:
 everything under Open points.
 
-**Measured on films of the built app** (Playwright, 30 frames a second, six
-scenarios): top pace 0.418 m/s with no step in speed but the last 2.5 mm of a stop;
+**Measured on films of her in the room** (the scene and the director run from source
+by a probe page on the dev server, stepped at 30 frames a second, six scenarios; not
+the built app): top pace 0.418 m/s with no step in speed but the last 2.5 mm of a stop;
 turning never faster than 1.38 rad/s; a planted paw still to the tenth of a millimetre
 at full pace and at a full turn; every leap fitting g between 9.80 and 9.82 m/s²,
 16 cm over the higher end; the rope taken at her mouth, falling 17 cm in 0.2 s and
@@ -254,16 +256,14 @@ executed in (Linux, Blender 5.2.1, Node 26.5.1):
   `just assets-build biscuit`, `just model-stills`, `just assets-manifest` and
   `just check-assets`: all green. The export wrote `sleep` as two samples and the other
   twelve clips on the full 600 Hz grid.
-- `just check`: `lock-check`, `lint` (with the documentation contract, the agent
-  contract and both specification checks), `frontend-static`, `frontend-coverage`
-  (479 tests; 100% statements, 97.5% branches, 100% functions, 100% lines over
-  `src/lib/**`), `frontend-build` and `storybook-build` all green. Its last step,
-  `storybook-test`, **did not run**: the container has no Chromium of the build the
-  pinned Playwright asks for, and `just storybook-browsers` is a network download that
-  was not authorised. No component or story changed in this ticket. So the last
-  criterion stays unticked until `just check` has run whole somewhere that has the
-  browser.
-- `just check-docs` and `just check-agents`: green.
+- `just check`: all twelve steps green, `frontend-coverage` with 479 tests and 100%
+  statements, 97.5% branches, 100% functions and 100% lines over `src/lib/**`,
+  `storybook-test` with 52 story tests. **One caveat.** The container has no Chromium
+  of the build the pinned Playwright asks for (1234), and `just storybook-browsers` is
+  a network download that was not authorised, so the story tests ran against the
+  Chromium the container does have (build 1243), pointed at through
+  `PLAYWRIGHT_BROWSERS_PATH`. No component or story changed in this ticket. CI, which
+  installs the pinned browser, is the run that settles it.
 - Not run: anything on a device; Chromatic; `just check-links-online`.
 
 ## Open points
@@ -296,7 +296,7 @@ executed in (Linux, Blender 5.2.1, Node 26.5.1):
    clip of its own footfall, not this one played faster.
 6. **The bowls.** Her muzzle stops 1.8 cm above the water, at the bowl's rim, and from
    the bowls camera the laps barely show. Eating dips lower and rocks her body 1.1 cm.
-7. **Play.** The rope lands 6 cm from where it lives and is patted home. Coming out of
+7. **Play.** The rope lands 5 cm from where it lives and is patted home. Coming out of
    the bow, the crossfade to standing takes her front paws under the floor for about
    four frames; leaving a bowl does the same, less deeply.
 8. **The sweater, close up.** A small tab of sleeve points back behind the elbow as

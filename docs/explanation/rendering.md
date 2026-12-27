@@ -125,8 +125,8 @@ and answers in a tenth of a second.
 
 Getting somewhere is one gait made of clips kept in step: standing, the walk, a turn
 to each side, and a leap. The walker moves her along the waypoint graph the way a dog
-covers ground. She gathers speed at 1.2 m/s² and brakes at half that, so she comes to
-rest where she stops, not onto it. A stride is spent once: what turns her does not
+covers ground. She gathers speed at 1.2 m/s² and brakes onto a stop at half that, so she
+comes to rest where she stops, not onto it. A stride is spent once: what turns her does not
 also carry her forward, so she slows to lean round a corner and stops to turn on the
 spot for anything more than half a radian off her nose. She stops exactly on the spot
 and then turns into its facing; asked for the spot she is on, she only turns. She
