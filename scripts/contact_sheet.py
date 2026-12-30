@@ -16,14 +16,18 @@ from pathlib import Path
 
 if importlib.util.find_spec("bpy") is not None:
     import bpy
-    from mathutils import Vector
+    from mathutils import Matrix, Vector
 else:
     from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+clip_literals = importlib.import_module("scripts.clip_literals")
 OUTPUT = ROOT / "ai_tmp/clips"
-CLIPS = ("idle.stand", "idle.sit", "walk", "sit", "lie", "sleep", "drink", "eat", "play", "pet")
-LOOPS = frozenset(CLIPS) - {"sit", "lie", "pet"}
+# Every clip is what its script under blender/clips/ declares; nothing is listed here.
+DECLARED = clip_literals.read_clips(ROOT / "blender/clips")
+CLIPS = tuple(DECLARED)
+LOOPS = frozenset(name for name, declared in DECLARED.items() if declared["LOOP"])
 STILLS = {
     "idle": ("idle.stand", 0),
     "sleep.bed": ("sleep", 0),
@@ -87,9 +91,12 @@ def evaluated_points(scene):
     return points
 
 
-def loop_difference(scene, rig, clip):
+def loop_difference(scene, rig, clip, name):
+    """A loop's seam: the frame it re-enters at, LOOP_FROM, against its last."""
+    declared = DECLARED[name]
+    entry = (clip.frame_end - clip.frame_start) * declared["LOOP_FROM"] / declared["FRAMES"]
     states = []
-    for frame in (clip.frame_start, clip.frame_end):
+    for frame in (clip.frame_start + entry, clip.frame_end):
         frame_set(scene, frame)
         evaluated = rig.evaluated_get(bpy.context.evaluated_depsgraph_get())
         states.append(
@@ -105,22 +112,23 @@ def loop_difference(scene, rig, clip):
 
 
 def contact_drift(scene, rig, clip, name):
-    """Check complete planted soles, including runtime travel during a walk."""
-    sys.path[:0] = [str(ROOT / "blender/clips"), str(ROOT / "blender/src")]
-    walk = importlib.import_module("walk")
+    """Hold every paw to the floor, and still in the world, outside its AIR.
+
+    By clip fraction c the runtime has carried her STRIDE * c forward, which is
+    -Y here, and yawed her TURN * c about the root's origin, anticlockwise from
+    above. A planted sole is where that leaves it, so that is what must not move.
+    """
+    declared = DECLARED[name]
+    frames = declared["FRAMES"]
     intervals = clip.frame_end - clip.frame_start
-    seconds = intervals / scene.render.fps
-    speed = walk.STRIDE / seconds
+
+    def pose_at(frame):
+        frame_set(scene, clip.frame_start + frame / frames * intervals)
+        return rig.evaluated_get(bpy.context.evaluated_depsgraph_get()).pose
+
     drifts = {}
-    for limb, side, phase in walk.PHASES:
-        spans = [(0, 1)]
-        if name == "walk":
-            spans = [(phase, phase + walk.STANCE)]
-        elif name in {"sit", "lie"}:
-            takeoff, landing = importlib.import_module(name).STEPS[limb, side]
-            spans = [(0, takeoff), (landing, 1)]
-        elif name == "play" and (limb, side) == ("front", "L"):
-            spans = [(0, 55 / 90), (84 / 90, 1)]
+    for paw in clip_literals.PAWS:
+        limb, side = paw.split(".")
         bone = rig.data.bones[f"{limb}.paw.{side}"]
         inverse = bone.matrix_local.inverted()
         # Paw/claw meshes are rigidly weighted to this bone. Four coplanar sole
@@ -130,16 +138,14 @@ def contact_drift(scene, rig, clip, name):
             for x, y in ((0, 0.05), (0, -0.25), (0.13, -0.1), (-0.13, -0.1))
         ]
         maximum = 0
-        for first, last in spans:
+        for first, last in clip_literals.planted_spans(declared, paw):
             points = []
-            for sample in range(101):
-                cycle = first + (last - first) * sample / 100
-                position = cycle % 1 if name == "walk" else cycle
-                frame_set(scene, clip.frame_start + position * intervals)
-                evaluated = rig.evaluated_get(bpy.context.evaluated_depsgraph_get())
-                matrix = evaluated.pose.bones[bone.name].matrix
-                travel = Vector((0, -speed * cycle * seconds, 0)) if name == "walk" else Vector()
-                points.append([matrix @ probe + travel for probe in probes])
+            for frame in clip_literals.span_frames(first, last, clip_literals.SAMPLES):
+                cycle = frame / frames
+                matrix = pose_at(clip_literals.frame_of(declared, frame)).bones[bone.name].matrix
+                travel = Matrix.Translation((0, -declared["STRIDE"] * cycle, 0))
+                yaw = Matrix.Rotation(math.radians(declared["TURN"]) * cycle, 4, "Z")
+                points.append([travel @ yaw @ (matrix @ probe) for probe in probes])
             drift = max(
                 max(row[index][axis] for row in points) - min(row[index][axis] for row in points)
                 for index in range(4)
@@ -148,24 +154,29 @@ def contact_drift(scene, rig, clip, name):
             ground_error = max(abs(point.z) for row in points for point in row)
             if drift > 1e-3 or ground_error > 1e-3:
                 raise ValueError(
-                    f"{name}: {limb}.{side} sole drift {drift:g}, ground error {ground_error:g}"
+                    f"{name}: {paw} sole drift {drift:g}, ground error {ground_error:g}"
                 )
             maximum = max(maximum, drift)
         # Moving paws may leave the floor, but must never pass through it.
         for sample in range(101):
-            frame_set(scene, clip.frame_start + intervals * sample / 100)
-            evaluated = rig.evaluated_get(bpy.context.evaluated_depsgraph_get())
-            matrix = evaluated.pose.bones[bone.name].matrix
+            matrix = pose_at(frames * sample / 100).bones[bone.name].matrix
             if min((matrix @ probe).z for probe in probes) < -1e-3:
-                raise ValueError(f"{name}: {limb}.{side} sole penetrates the floor")
-        drifts[f"{limb}.{side}"] = maximum
+                raise ValueError(f"{name}: {paw} sole penetrates the floor")
+        drifts[paw] = maximum
     print(f"{name}: maximum planted-sole drift {max(drifts.values()):g}", flush=True)
     return drifts
 
 
 def verify(scene, rig):
     report = {}
-    for name in CLIPS:
+    # A partial build, `PAWLOUR_CLIPS=walk just model-clips`, holds only the clips
+    # it was asked for, so the clips checked are the ones the built file holds.
+    built = [track.name for track in rig.animation_data.nla_tracks]
+    if not built:
+        raise ValueError("The built file holds no clips")
+    for name in built:
+        if name not in DECLARED:
+            raise ValueError(f"{name}: no clip script declares it")
         clip = activate(rig, name)
         channels = {}
         for layer in clip.action.layers:
@@ -199,7 +210,7 @@ def verify(scene, rig):
                 times = [key.co.x for key in channels[path].keyframe_points]
                 if min(times) != clip.frame_start or max(times) != clip.frame_end:
                     raise ValueError(f"{name}: IK state is not keyed at both endpoints")
-        difference = loop_difference(scene, rig, clip) if name in LOOPS else None
+        difference = loop_difference(scene, rig, clip, name) if name in LOOPS else None
         if difference is not None and difference > 1e-6:
             raise ValueError(f"{name}: loop endpoint difference {difference}")
         report[name] = {
@@ -340,7 +351,7 @@ def blender_main(args):
         for name in CLIPS if args.all_clips else (args.clip,):
             clip = activate(rig, name)
             if name in LOOPS:
-                difference = loop_difference(scene, rig, clip)
+                difference = loop_difference(scene, rig, clip, name)
                 print(f"{name}: maximum loop difference {difference}", flush=True)
                 if difference > 1e-6:
                     raise ValueError(f"{name}: loop endpoints do not match")

@@ -37,6 +37,7 @@ the specifications under `docs/specs/`, and unresolved ones are recorded there a
 | [0014](0014-this-repository-owns-its-animated-model.md) | This repository owns its animated model |
 | [0015](0015-three-js-is-the-renderer.md) | three.js is the renderer |
 | [0016](0016-the-room-breaks-out-of-the-shell.md) | The room breaks out of the shell |
+| [0017](0017-the-clip-build-unstacks-the-sweater-correctives.md) | The clip build unstacks the sweater's correctives |
 
 ## The numbering
 

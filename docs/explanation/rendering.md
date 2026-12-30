@@ -30,6 +30,10 @@ becomes the other.
 | `camera.ts` | Places the camera at the preset and fits the places she settles that the preset looks at, in either orientation. |
 | `hit.ts` | Turns a tap into an item, Biscuit or a floor point. |
 | `still.ts` | Names the still for a state and draws a single frame. |
+| `motion.ts` | Keeps each clip's time and its share of her pose; the animation mixer only blends, and plays the additive `pet`. |
+| `walk.ts` | Moves her along the waypoint graph: gathers speed, leans round corners, turns on the spot, leaps what she cannot step onto, and names each place she passes. |
+| `idle.ts`, `follow.ts` | Breath, a look, a wag and an ear flick over any clip; and the springs her ears and tail swing on. |
+| `toy.ts` | The rope while she plays with it: in her mouth, falling, knocked back home. |
 
 ## Materials
 
@@ -110,14 +114,57 @@ controls, and a tap on the picture offers nothing they do not.
 
 ## Motion
 
-With motion on, the motion layer plays her clips on an animation mixer, crossfading
-over 250 milliseconds, playing `sit` and `lie` in reverse to stand, and layering `pet`
-additively over whatever she was doing. She walks the waypoint graph at the walk clip's
-own speed, turning in place before she sets off, and reports `arrived` to the director.
-Breathing, an ear twitch, a tail sway and a head turn toward what she is looking at are
-layered procedurally on top of any clip. The fire is three flipbook planes with rising
-embers and a flickering light; rain or snow falls in the boxes behind the three panes;
-the tea steams. A phase change blends the rigs over 600 milliseconds.
+With motion on, the motion layer poses her from her clips. It keeps each clip's time
+itself and gives each a share of her pose that eases toward what the director asks
+for, in about a quarter of a second, and in rather more than half a second into and
+out of sleep, and a little under half a second lifting her head out of a bowl; the
+animation mixer only blends what it is handed. `sit` and `lie` run backwards to stand. A loop with a lead-in (`drink`, `eat`, `play`) plays the lead-in
+once and then repeats only what follows it, so she does not stand up between laps.
+`pet` is layered additively over whatever she was doing, played by the mixer itself,
+and answers in a tenth of a second.
+
+Getting somewhere is one gait made of clips kept in step: standing, the walk, a turn
+to each side, and a leap. The walker moves her along the waypoint graph the way a dog
+covers ground. She gathers speed at 1.2 m/s² and brakes onto a stop at half that, so she
+comes to rest where she stops, not onto it. A stride is spent once: what turns her does not
+also carry her forward, so she slows to lean round a corner and stops to turn on the
+spot for anything more than half a radian off her nose. She stops exactly on the spot
+and then turns into its facing; asked for the spot she is on, she only turns. She
+covers ground only as far as she is in her gait, so a pose she is still leaving is not
+dragged across the floor, and her legs let go of a step over a few frames, never in
+one. Her pace and her turning rate are the walk and turn clips' own, `stride` and
+`turn` over their length, and each clip's share of her pose is the share of that rate
+she is moving at, which is what keeps a planted paw where it was put down at a steady
+pace or a steady turn. While she gathers or sheds either, the shares are changing and
+a planted paw creeps a few centimetres with them: the clips are blended, and nothing
+here solves her legs. She reports each place she passes and then `arrived`, each once
+she is posed for the frame, so a state applied from a report is laid over the pose she
+is in.
+
+A spot more than 3 cm above or below the waypoint it is reached from, the chair's seat
+and the bed, is leapt. She stops, faces it and crouches with the `jump` clip; from the
+clip's `takeoff` mark to its `landing` mark her root follows the arc gravity allows,
+clearing the higher end by 16 cm, with those frames stretched over the arc's real
+time; then the landing plays, all but its last 0.12 s, which is blended into whatever
+she does next. A change of mind in the air waits for the ground.
+The arc, and the spring every easing here uses, are pure functions in
+`src/lib/domain/physics.ts`; the scene is in metres, so gravity is the real one.
+
+Over any clip `idle.ts` lays what the clips do not carry: breath, whose rate and depth
+follow what she is doing; a look toward what was tapped, head before neck, that holds
+for four seconds (a whole look at rest, half of one when she is busy, a stir when she is
+at a bowl or asleep); a wag from the root of her tail, as wide as her mood; and now and
+then the flick of one ear. Her ears and the rest of her tail are not keyed to swing
+(only `pet` keys an ear, at its root, to lay it back). Each hangs from its joint as a weight on a damped spring (`follow.ts`), so it lags and
+swings on behind a step, a turn, a leap or a shake of her head, and it is let out of
+her again as she falls asleep. The rope (`toy.ts`) is in her mouth between the play
+clip's `grab` and `drop` marks, falls as anything falls when she lets go, and is
+knocked back to where it lives at `pat` and `tap`. The disc of shadow under her lies
+on whatever is under her and fades as she leaves it.
+
+The fire is three flipbook planes with rising embers and a flickering light; rain or
+snow falls in the boxes behind the three panes; the tea steams. A phase change blends
+the rigs over 600 milliseconds.
 
 ## Related pages
 

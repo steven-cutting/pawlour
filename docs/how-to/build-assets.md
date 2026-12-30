@@ -54,10 +54,24 @@ under `static/`, which the component workshop would copy into every story build.
 | Encode | WebP at quality 82 | the same |
 | Compress | meshopt, medium level, quantised over the scene | meshopt with positions kept as floats, so named origins do not move |
 
-After the Biscuit pass, `scripts/clip_table.mjs` writes `src/lib/assets/biscuit.clips.json`
-— each clip's name, length in seconds, whether it loops, the walk's stride, and her
-bind-pose height — and `scripts/check_model_asset.mjs`, the check behind
-`just check-model-asset`, loads the result in three.js, plays every
+After the Biscuit pass, `scripts/clip_table.mjs` writes `src/lib/assets/biscuit.clips.json`,
+the clip table: her bind-pose `height`, and one entry per clip under `clips`, sorted by
+name. The length is measured from the model; everything else is what the clip's script
+declares, as [Author a clip](author-a-clip.md) describes, with its event frames turned
+into seconds.
+
+| Field | Meaning |
+| --- | --- |
+| `name` | the clip's name |
+| `seconds` | its length |
+| `loop` | whether it repeats |
+| `stride` | model units of floor the runtime carries her forward per cycle; `0` for a clip that stays put |
+| `turn` | degrees the runtime yaws her per cycle, positive to her left; `0` for a clip that does not turn |
+| `loopFrom` | the second at which the loop body starts, `0` unless the clip has an intro |
+| `marks` | the clip's named moments, each in seconds; `{}` when it names none |
+
+`scripts/check_model_asset.mjs`, the check behind
+`just check-model-asset`, then loads the result in three.js, plays every
 clip and checks the rig, the morphs, the texture sizes and the draw calls. The room pass
 ends with `scripts/check_cabin.py`, the check behind `just check-cabin`, which holds the
 file to [the room's contract](../design/the-room.md); with the raw-file check in step 2,

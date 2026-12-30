@@ -22,7 +22,10 @@ units with its origin at the floor's centre, +Y up after export, and the hearth 
 Biscuit is scaled by the runtime so that her bind-pose height, the `height` in
 `biscuit.clips.json`, becomes 0.55 units — a miniature poodle to the top of the topknot.
 The factor is computed from the file, never written down. Her walking speed is the walk
-clip's stride over its length at that scale, so her feet do not slide.
+clip's stride over its length at that scale, and her turning rate the turn clips' turn
+over theirs, so at a steady pace her feet do not slide. A spot more than 3 cm above or below the
+waypoint it is reached from is not walked to: she leaps it from that waypoint, on the
+arc real gravity gives ([Rendering](../explanation/rendering.md)).
 
 ## Required nodes
 

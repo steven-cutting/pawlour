@@ -41,6 +41,7 @@ authoritative; this table is a snapshot.
 | P20 | The title card runs on the wipe: one diagonal sweep, in one place, for load-in and photo mode | `P20-the-title-card-runs-on-the-wipe.md` | P11 | P12, P13, P14, P15, P16, P17, P18, P19 | superseded |
 | P21 | Fill the screen: the room takes what the viewport leaves, the camera fits its subject, and landscape gets a layout | `P21-fill-the-screen.md` | P11 | P12, P13, P16, P17, P18, P19 | done |
 | P22 | The camera follows her: zones, a covering set of presets, and Auto in Settings | `P22-the-camera-follows-her.md` | P19, P21 | P12, P13, P16, P17, P18 | done |
+| P23 | She moves like a dog: a gait that keeps its paws planted, a leap that obeys gravity, and every clip re-authored to carry weight | `P23-she-moves-like-a-dog.md` | P11, P22 | P12, P13, P16, P17, P18 | open |
 
 Cross-repository and design tickets. Each is a recommendation written to be picked up on
 its own; C01 gates the first deploy.
@@ -73,7 +74,8 @@ depends on P11, none gates P12, and they run beside P12 to P14 in any order. C03
 P00's and P01's hand-backs to the template and H01 carries P08's to the hub; neither
 gates a deploy. P21 runs beside the follow-ups except P14 and P15, with which it shares a
 docs page; P22 waits for P19 and P21 because it rebuilds the room and builds on P21's
-fit, and shares files with P14 and P15 too.
+fit, and shares files with P14 and P15 too. P23 waits for P22 because it walks the room
+P22 left, and shares `rendering.md` with P14 and P15 as P22 does.
 
 ## How to pick up a ticket
 

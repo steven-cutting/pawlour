@@ -93,7 +93,7 @@ none writes over the approved source. See [Blender provenance](../../blender/REA
 | `just model-sheet <clip>` | Render one twelve-frame contact sheet under `ai_tmp/clips/`. |
 | `just model-sheets` | Render a contact sheet for every clip. |
 | `just model-stills` | Render eighteen activity/phase WebP stills, each below 262,144 bytes. |
-| `just model-check-clips` | Check native loop endpoints, in-place motion, additive channels and authored frame ranges. |
+| `just model-check-clips` | Check native loop endpoints, in-place motion, additive channels and authored frame ranges, for every clip the built file holds. |
 | `just model-check-ik <baseline> <probe>` | Compare ordinary and temporary IK GLBs: movement must bake into the lower-leg bone without exporting controls. |
 | `just cabin-export` | Build the room, raw GLB and three review camera renders. |
 | `just check-cabin [path]` | Verify the room's node names, navigation graph, item hierarchy, colours and triangle budget; defaults to the served cabin. |

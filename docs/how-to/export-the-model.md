@@ -49,6 +49,9 @@ how they are rebuilt.
    This opens `blender/model/biscuit-poseable.blend`, runs every script under
    `blender/clips/` (see [Author a clip](author-a-clip.md)) and saves
    `blender/out/biscuit-clips.blend`. The committed `.blend` is never written to.
+   Before the first clip is keyed the build gives each of the sweater's five corrective
+   shapes back its own shape, which the approved file saved stacked on one another
+   ([Decision 0017](../decisions/0017-the-clip-build-unstacks-the-sweater-correctives.md)).
    `PAWLOUR_CLIPS=walk,sit just model-clips` builds only the clips named, by file stem.
 
 2. Export it:
@@ -59,7 +62,8 @@ how they are rebuilt.
 
    `blender/export_animated_glb.py` swaps every part's material for the portable one
    the approved GLB was exported with, exports each NLA track as one glTF animation named
-   after it, samples every clip at 600 Hz so no authored foot contact is lost, and
+   after it, samples every clip at 600 Hz so no authored foot contact is lost (a clip
+   keyed as one held pose, as `sleep` is, is written as its two ends), and
    rewrites the skin's joints into `rig.json`'s order. It then reads the file back and
    refuses it unless every clip is present with its authored length, the skin has
    `rig.json`'s 33 joints and no control bone, and the sweater's corrective morphs are
@@ -100,3 +104,4 @@ the copy exists.
 - [Build assets](build-assets.md)
 - [Commands](../reference/commands.md)
 - [Decision 0014: This repository owns its animated model](../decisions/0014-this-repository-owns-its-animated-model.md)
+- [Decision 0017: The clip build unstacks the sweater's correctives](../decisions/0017-the-clip-build-unstacks-the-sweater-correctives.md)

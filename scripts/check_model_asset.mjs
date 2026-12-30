@@ -6,7 +6,15 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import sharp from 'sharp';
 import { assetIO } from './asset_io.mjs';
-import { loops, makeClipTable, readStrides } from './clip_table.mjs';
+import {
+  carry,
+  frameOf,
+  makeClipTable,
+  paws as pawNames,
+  plantedSpans,
+  readClips,
+  spanFrames
+} from './clip_table.mjs';
 
 const input = process.argv[2] ?? 'src/lib/assets/biscuit.glb';
 const io = await assetIO();
@@ -46,22 +54,55 @@ assert(morphPrimitives > 0, 'sweater morph targets disappeared');
 const names = root.listAnimations().map((animation) => animation.getName());
 assert(names.includes('idle.stand'));
 assert.equal(new Set(names).size, names.length);
-const expectedClips = [
-  'drink',
-  'eat',
-  'idle.sit',
-  'idle.stand',
-  'lie',
-  'pet',
-  'play',
-  'sit',
-  'sleep',
-  'walk'
-];
+// The clips, and everything expected of each, are what the scripts declare.
+const scripts = await readClips();
+const expectedClips = [...scripts.keys()].sort();
 if (names.length !== 1) assert.deepEqual([...names].sort(), expectedClips);
+/** @param {string} name */
+const declared = (name) => {
+  const clip = scripts.get(name);
+  assert(clip, `${name}: no clip script declares it`);
+  return clip;
+};
+/**
+ * A sampler's value at a time: the key on it, or between the two around it. A rotation
+ * and its negative are the same turn, so between two keys of a rotation the nearer of
+ * the two is taken, as a player takes it.
+ * @param {import('@gltf-transform/core').AnimationSampler} sampler
+ * @param {number} width
+ * @param {number} seconds
+ * @param {boolean} [turning]
+ */
+function valueAt(sampler, width, seconds, turning = false) {
+  const times = sampler.getInput().getArray();
+  const values = sampler.getOutput().getArray();
+  if (times.length < 2) return Array.from(values.slice(0, width));
+  const next = Math.max(
+    1,
+    times.findIndex((time) => time >= seconds)
+  );
+  const span = times[next] - times[next - 1];
+  let weight = span > 0 ? (seconds - times[next - 1]) / span : 0;
+  if (sampler.getInterpolation() === 'STEP') weight = Math.floor(weight);
+  let dot = 0;
+  for (let index = 0; index < width; index += 1)
+    dot += values[(next - 1) * width + index] * values[next * width + index];
+  const sign = turning && dot < 0 ? -1 : 1;
+  return Array.from(
+    { length: width },
+    (_, index) =>
+      values[(next - 1) * width + index] * (1 - weight) +
+      sign * values[next * width + index] * weight
+  );
+}
 const additiveBones = new Set(['neck', 'head', 'tail.1', 'ear.1.L', 'ear.1.R']);
 for (const animation of root.listAnimations()) {
+  const clip = declared(animation.getName());
   assert(animation.listChannels().length > 0);
+  // A loop re-enters at LOOP_FROM, so that is the frame its last must equal.
+  const entry =
+    (clip.LOOP_FROM / clip.FRAMES) *
+    Math.max(...animation.listSamplers().map((sampler) => sampler.getInput().getMax([])[0]));
   assert(
     animation.listChannels().some(
       (channel) =>
@@ -92,9 +133,13 @@ for (const animation of root.listAnimations()) {
         `${animation.getName()}: root moves outside its vertical axis`
       );
     }
-    if (loops.has(animation.getName())) {
+    if (clip.LOOP) {
+      const turning = channel.getTargetPath() === 'rotation';
+      const entered = valueAt(channel.getSampler(), width, entry, turning);
       assert(
-        first.every((value, index) => Math.abs(value - last[index]) < 0.0001),
+        [1, ...(turning ? [-1] : [])].some((sign) =>
+          entered.every((value, index) => Math.abs(value - sign * last[index]) < 0.0001)
+        ),
         `${animation.getName()}: ${channel.getTargetNode().getName()} ${channel.getTargetPath()} loop seam`
       );
     }
@@ -110,26 +155,14 @@ for (const animation of root.listAnimations()) {
     }
   }
 }
-const strides = await readStrides(document);
 if (names.includes('walk')) {
-  assert((strides.get('walk') ?? 0) > 0, 'walk needs a positive authored stride');
+  assert(declared('walk').STRIDE > 0, 'walk needs a positive authored stride');
 }
-const table = makeClipTable(document, strides);
-const expectedSeconds = {
-  drink: 2,
-  eat: 2,
-  'idle.sit': 4,
-  'idle.stand': 4,
-  lie: 1.2,
-  pet: 2,
-  play: 3,
-  sit: 1,
-  sleep: 6,
-  walk: 1
-};
+const table = makeClipTable(document, scripts);
 for (const clip of table.clips) {
+  // FRAMES samples at 30 fps.
   assert(
-    Math.abs(clip.seconds - expectedSeconds[clip.name]) <= 1 / 30 + 0.000001,
+    Math.abs(clip.seconds - (declared(clip.name).FRAMES - 1) / 30) <= 1 / 30 + 0.000001,
     `${clip.name}: duration ${clip.seconds} differs by more than one frame`
   );
 }
@@ -139,7 +172,7 @@ if (served) {
   assert.deepEqual(
     JSON.parse(await readFile('src/lib/assets/biscuit.clips.json', 'utf8')),
     table,
-    'served clip table differs from the model or authored stride'
+    'served clip table differs from the model or the clip scripts'
   );
   assert((await stat(input)).size <= 6291456, 'model byte budget exceeded');
   assert(primitives * 2 <= 60, `model needs ${primitives * 2} draw calls including outlines`);
@@ -211,10 +244,14 @@ gltf.scene.traverse((node) => {
 const snapshotBones = () =>
   bones.flatMap((bone) => [...bone.position.toArray(), ...bone.quaternion.toArray()]);
 for (const clip of gltf.animations) {
+  // A clip that holds one pose, as sleep does, cannot move her from it: it has to pose
+  // her out of the rest pose. The exporter lets only a clip keyed that way be exported so.
+  const held = clip.tracks.every((track) => track.times.length <= 2);
+  const rest = snapshotBones();
   const action = mixer.clipAction(clip).play();
   mixer.setTime(0);
   const initial = snapshotBones();
-  let moved = false;
+  let moved = held && initial.some((value, index) => Math.abs(value - rest[index]) > 0.0001);
   let maximumCorrective = 0;
   for (const progress of [0, 0.25, 0.5, 0.75]) {
     mixer.setTime(clip.duration * progress);
@@ -233,18 +270,14 @@ for (const clip of gltf.animations) {
   action.stop();
 }
 assert(pawSkeleton, 'missing skeleton for foot-contact verification');
-const paws = [
-  { name: 'hind.paw.L', phase: 0 },
-  { name: 'front.paw.L', phase: 0.25 },
-  { name: 'hind.paw.R', phase: 0.5 },
-  { name: 'front.paw.R', phase: 0.75 }
-].map(({ name, phase }) => {
+const paws = pawNames.map((paw) => {
+  const name = paw.replace('.', '.paw.');
   const index = expectedJoints.indexOf(name);
   const source = rig.bones[index];
   const inverseBind = new Matrix4().fromArray(source.inverseBind);
   return {
+    paw,
     name,
-    phase,
     bone: pawSkeleton.bones[index],
     // Native Blender rest-space sole markers, converted into paw-local space.
     // The exported bone matrix supplies the Blender-to-glTF axis conversion.
@@ -258,58 +291,32 @@ const paws = [
     )
   };
 });
-const steps = {
-  sit: [
-    [0.4, 0.65],
-    [0.15, 0.4],
-    [0.55, 0.8],
-    [0.3, 0.55]
-  ],
-  lie: [
-    [0.4, 0.65],
-    [0.1, 0.55],
-    [0.55, 0.8],
-    [0.3, 0.75]
-  ]
-};
+// Outside its AIR a paw is planted: on the floor, level, and still in the world
+// the runtime makes by carrying her STRIDE forward and TURN round as the clip plays.
 let maximumSoleDrift = 0;
 const contactFindings = [];
 for (const clip of gltf.animations) {
-  if (!expectedClips.includes(clip.name)) continue;
+  const script = declared(clip.name);
   const action = mixer.clipAction(clip).play();
-  const stride = table.clips.find((entry) => entry.name === clip.name)?.stride ?? 0;
-  for (const [pawIndex, paw] of paws.entries()) {
-    let spans = [[0, 1]];
-    if (clip.name === 'walk') spans = [[paw.phase, paw.phase + 0.65]];
-    else if (clip.name === 'play' && paw.name === 'front.paw.L') {
-      spans = [
-        [0, 55 / 90],
-        [84 / 90, 1]
-      ];
-    } else if (clip.name in steps) {
-      const [takeoff, landing] = steps[clip.name][pawIndex];
-      spans = [
-        [0, takeoff],
-        [landing, 1]
-      ];
-    }
-    for (const [first, last] of spans) {
+  for (const paw of paws) {
+    for (const [first, last] of plantedSpans(script, paw.paw)) {
       const low = paw.markers.map(() => new Vector3(Infinity, Infinity, Infinity));
       const high = paw.markers.map(() => new Vector3(-Infinity, -Infinity, -Infinity));
       let groundError = 0;
       let minimumNormalY = 1;
       const samples = Math.max(60, Math.ceil(clip.duration * 60));
-      for (let sample = 0; sample <= samples; sample += 1) {
-        const cycle = first + ((last - first) * sample) / samples;
-        // A transition's endpoint must not wrap to its first pose. Stay just
-        // inside the last instant while retaining the mixer's normal loop mode.
-        const progress = clip.name === 'walk' ? cycle % 1 : Math.min(cycle, 1 - 1e-9);
+      for (const frame of spanFrames(first, last, samples)) {
+        // A clip's endpoint must not wrap to its first pose. Stay just inside
+        // the last instant while retaining the mixer's normal loop mode.
+        const progress = Math.min(frameOf(script, frame) / script.FRAMES, 1 - 1e-9);
         mixer.setTime(progress * clip.duration);
         gltf.scene.updateMatrixWorld(true);
         const points = paw.markers.map((marker, index) => {
-          const point = marker.clone().applyMatrix4(paw.bone.matrixWorld);
-          // Forward is +Z in glTF; the runtime translates by stride per cycle.
-          point.z += stride * cycle;
+          const point = carry(
+            marker.clone().applyMatrix4(paw.bone.matrixWorld),
+            script,
+            frame / script.FRAMES
+          );
           groundError = Math.max(groundError, Math.abs(point.y));
           low[index].min(point);
           high[index].max(point);
